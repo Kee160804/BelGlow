@@ -148,7 +148,8 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
     if (sellerResult.error) setError(sellerResult.error.message);
     if (productResult.error) setError((current) => current || productResult.error.message);
     if (orderResult.error) setError((current) => current || orderResult.error.message);
-    if (collectionResult.error) setError((current) => current || collectionResult.error.message);
+    const collectionErrorMessage = collectionResult.error?.message;
+    if (collectionErrorMessage) setError((current) => current || collectionErrorMessage);
     const customerErrorMessage = customerResult.error?.message;
     if (customerErrorMessage) setError((current) => current || customerErrorMessage);
     const sellerRows = (sellerResult.data ?? []) as SellerRow[];
