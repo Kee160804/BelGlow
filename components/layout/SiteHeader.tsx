@@ -52,7 +52,7 @@ export default function SiteHeader({
     return pathname === href || pathname.startsWith(`${href}/`);
   }
 
-  function selectNavigation(_href: string) {
+  function selectNavigation() {
     setMenuOpen(false);
   }
 
@@ -80,7 +80,7 @@ export default function SiteHeader({
         </Link>
 
         <nav className="hidden items-center gap-7 xl:flex" aria-label="Main navigation">
-          {navigation.map((item) => { const active = isActiveNavigation(item.href); return <Link key={item.label} href={item.href} onClick={() => selectNavigation(item.href)} aria-current={active ? (item.href.startsWith("/#") ? "location" : "page") : undefined} className={`relative py-2 text-sm font-semibold transition after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:origin-center after:rounded-full after:bg-[#ed4773] after:transition-transform ${active ? "text-[#ed4773] after:scale-x-100" : "text-[#3c3437] after:scale-x-0 hover:text-[#ed4773]"}`}>{item.label}</Link>; })}
+          {navigation.map((item) => { const active = isActiveNavigation(item.href); return <Link key={item.label} href={item.href} onClick={selectNavigation} aria-current={active ? (item.href.startsWith("/#") ? "location" : "page") : undefined} className={`relative py-2 text-sm font-semibold transition after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:origin-center after:rounded-full after:bg-[#ed4773] after:transition-transform ${active ? "text-[#ed4773] after:scale-x-100" : "text-[#3c3437] after:scale-x-0 hover:text-[#ed4773]"}`}>{item.label}</Link>; })}
         </nav>
 
         <form onSubmit={submitSearch} className="ml-auto hidden w-[280px] items-center rounded-full bg-[#fff6f8] px-5 ring-1 ring-[#f3e4e8] lg:flex">
@@ -104,7 +104,7 @@ export default function SiteHeader({
           <input value={currentQuery} onChange={(event) => updateQuery(event.target.value)} aria-label="Search beauty and self-care products" placeholder="Search products..." className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" />
           <button aria-label="Submit search"><Search size={19} /></button>
         </form>
-        {navigation.map((item) => { const active = isActiveNavigation(item.href); return <Link key={item.label} href={item.href} onClick={() => selectNavigation(item.href)} aria-current={active ? (item.href.startsWith("/#") ? "location" : "page") : undefined} className={`block rounded-xl px-4 py-3 text-sm font-semibold transition ${active ? "bg-[#fff2f5] text-[#ed4773]" : "hover:bg-[#fff2f5] hover:text-[#ed4773]"}`}>{item.label}</Link>; })}
+        {navigation.map((item) => { const active = isActiveNavigation(item.href); return <Link key={item.label} href={item.href} onClick={selectNavigation} aria-current={active ? (item.href.startsWith("/#") ? "location" : "page") : undefined} className={`block rounded-xl px-4 py-3 text-sm font-semibold transition ${active ? "bg-[#fff2f5] text-[#ed4773]" : "hover:bg-[#fff2f5] hover:text-[#ed4773]"}`}>{item.label}</Link>; })}
         <button onClick={() => { setMenuOpen(false); openAccount(); }} className="mt-2 flex w-full items-center gap-3 rounded-xl bg-[#fff2f5] px-4 py-3 text-left text-sm font-bold text-[#df3765]"><UserRound size={18} />{accountLabel}</button>
       </div>}
     </header>

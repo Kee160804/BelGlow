@@ -4,9 +4,9 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import {
-  ArrowUpRight, Bell, Check, CircleDollarSign, Clock, Download,
+  Bell, Check, CircleDollarSign, Download,
   FolderTree, LayoutDashboard, LifeBuoy, LogOut, Menu, PackageCheck, Percent, Search, Settings,
-  ShieldCheck, ShoppingBag, Store, TrendingUp, UserPlus, Users,
+  ShieldCheck, ShoppingBag, Store, UserPlus, Users,
   WalletCards, X,
 } from "lucide-react";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
@@ -42,12 +42,6 @@ const sellers = [
   ["Island Botanics", "12 products", "BZ$3,140", "BZ$471", "Active"],
   ["Maya Beauty Co.", "9 products", "BZ$2,460", "BZ$369", "Review"],
   ["Caribbean Curls", "15 products", "BZ$1,920", "BZ$288", "Active"],
-] as const;
-
-const approvals = [
-  ["Hibiscus Glow Oil", "Glow Essentials", "Face care", "BZ$26.00", "Today"],
-  ["Moringa Scalp Mist", "Caribbean Curls", "Hair care", "BZ$22.00", "Today"],
-  ["Cacao Body Polish", "Maya Beauty Co.", "Body care", "BZ$18.00", "Yesterday"],
 ] as const;
 
 const orders = [
@@ -171,10 +165,6 @@ export default function AdminDashboard({ initialUserName }: { initialUserName: s
   </main>;
 }
 
-function AdminOverview({ openModal, commissionRate, approvalRows }: { openModal: (modal: AdminModal) => void; commissionRate: number; approvalRows: ReadonlyArray<ReadonlyArray<string>> }) {
-  return <><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#ac5d59]">Platform overview</p><h1 className="mt-2 font-serif text-4xl font-semibold">Good morning, Admin</h1><p className="mt-2 text-sm text-[#716669]">Monitor marketplace activity and keep BelGlow running smoothly.</p></div><div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><AdminStat href="/admin/orders" icon={<TrendingUp />} label="Marketplace sales" value="BZ$18,640" note="+16.4%" /><AdminStat href="/admin/commission" icon={<CircleDollarSign />} label="Commission revenue" value="BZ$2,796" note={`${commissionRate}% platform rate`} /><AdminStat href="/admin/sellers" icon={<Store />} label="Active sellers" value="24" note="3 awaiting review" /><AdminStat href="/admin/orders" icon={<ShoppingBag />} label="Marketplace orders" value="548" note="42 open" /></div><div className="mt-5 grid gap-5 xl:grid-cols-[1.2fr_.8fr]"><Card><Title title="Seller performance" href="/admin/sellers" /><SellerTable query="" onManage={(name) => openModal({ kind: "seller", title: name, detail: "Review store performance, permissions, and account status." })} /></Card><Card><Title title="Needs attention" href="/admin/approvals" /><div className="mt-4 space-y-3"><Attention href="/admin/approvals" icon={<PackageCheck />} value={String(approvalRows.length)} label="Products awaiting approval" /><Attention href="/admin/payouts" icon={<Clock />} value="5" label="Payouts processing" /><Attention href="/admin/sellers" icon={<Store />} value="2" label="Seller applications" /></div></Card></div><div className="mt-5"><Card><Title title="Pending product approvals" href="/admin/approvals" /><ApprovalTable rows={approvalRows} query="" onReview={(name) => openModal({ kind: "approval", title: name, detail: "Review product content, pricing, images, and marketplace policy compliance." })} /></Card></div></>;
-}
-
 function AdminSection({ section, query, setQuery, openModal, commissionRate, approvalRows, payoutRows, onExport, onNotice }: { section: string; query: string; setQuery: (value: string) => void; openModal: (modal: AdminModal) => void; commissionRate: number; approvalRows: ReadonlyArray<ReadonlyArray<string>>; payoutRows: ReadonlyArray<ReadonlyArray<string>>; onExport: (name: string, headings: readonly string[], rows: ReadonlyArray<ReadonlyArray<string>>) => void; onNotice: (message: string) => void }) {
   const names: Record<string, string> = { sellers: "Sellers", approvals: "View uploaded products", orders: "Marketplace orders", commission: "Commission", collections: "Commission collection", payouts: "Seller payouts", customers: "Customers", support: "Support", categories: "Store categories", settings: "Platform settings" };
   return <><p className="text-xs font-bold uppercase tracking-[.2em] text-[#ac5d59]">BelGlow administration</p><h1 className="mt-2 font-serif text-4xl font-semibold">{names[section] ?? "Administration"}</h1><p className="mt-2 text-sm text-[#716669]">{sectionDescription(section)}</p><div className="mt-7">{sectionContent({ section, query, setQuery, openModal, commissionRate, approvalRows, payoutRows, onExport, onNotice })}</div></>;
@@ -223,10 +213,8 @@ function SettingsPanel({ commissionRate, onCommission, onSave }: { commissionRat
   return <form onSubmit={(event) => { event.preventDefault(); onSave(); }} className="grid gap-5 xl:grid-cols-2"><Card><h2 className="text-lg font-bold">Marketplace rules</h2><button type="button" onClick={onCommission} className="mt-5 flex w-full items-center justify-between rounded-xl border border-[#ddd2cf] px-4 py-3 text-left text-sm"><span><strong className="block">Default commission rate</strong><small className="text-[#796e71]">Applied to completed sales</small></span><strong>{commissionRate}%</strong></button><label className="mt-5 flex items-center justify-between text-sm font-semibold">Require product approval<input type="checkbox" defaultChecked className="h-5 w-5 accent-[#b85f5d]" /></label><button className="mt-6 rounded-xl bg-[#292326] px-6 py-3 font-bold text-white">Save rules</button></Card><Card><h2 className="text-lg font-bold">Seller onboarding</h2><p className="mt-3 text-sm leading-6 text-[#716669]">New sellers must complete their store profile and receive admin approval before publishing products.</p><label className="mt-5 flex items-center justify-between text-sm font-semibold">Accept seller applications<input type="checkbox" defaultChecked className="h-5 w-5 accent-[#b85f5d]" /></label><label className="mt-5 flex items-center justify-between text-sm font-semibold">Email approval notifications<input type="checkbox" defaultChecked className="h-5 w-5 accent-[#b85f5d]" /></label></Card></form>;
 }
 
-function AdminStat({ href, icon, label, value, note }: { href: string; icon: ReactNode; label: string; value: string; note: string }) { return <Link href={href} className="rounded-2xl border border-[#e9dfdc] bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-[#f2dfdb] text-[#a75754]">{icon}</span><div><p className="text-xs text-[#756a6d]">{label}</p><p className="font-serif text-2xl font-bold">{value}</p></div></div><p className="mt-3 flex items-center gap-1 text-xs font-semibold text-emerald-700"><ArrowUpRight size={13} /> {note}</p></Link>; }
 function Card({ children }: { children: ReactNode }) { return <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5 shadow-sm">{children}</section>; }
 function Title({ title, href }: { title: string; href: string }) { return <div className="flex items-center justify-between"><h2 className="text-lg font-bold">{title}</h2><Link href={href} className="text-xs font-bold text-[#a85855] underline">View all</Link></div>; }
-function Attention({ href, icon, value, label }: { href: string; icon: ReactNode; value: string; label: string }) { return <Link href={href} className="flex items-center gap-3 rounded-xl bg-[#f8f3f1] p-4 transition hover:bg-[#f1e4e1]"><span className="text-[#a85855]">{icon}</span><div><strong className="text-lg">{value}</strong><p className="text-xs text-[#756a6d]">{label}</p></div></Link>; }
 function Notification({ text, href, onClick }: { text: string; href: string; onClick: () => void }) { return <Link href={href} onClick={onClick} className="mt-1 flex items-center gap-3 rounded-xl px-2 py-3 text-sm hover:bg-[#f7f1ef]"><span className="h-2 w-2 rounded-full bg-[#c5615c]" />{text}</Link>; }
 function AdminToolbar({ query, setQuery, placeholder, action, icon, onAction }: { query: string; setQuery: (value: string) => void; placeholder: string; action: string; icon?: ReactNode; onAction: () => void }) { return <div className="mb-5 flex flex-col gap-3 sm:flex-row"><label className="flex flex-1 items-center gap-2 rounded-xl bg-[#f5f1ef] px-4"><Search size={17} /><span className="sr-only">{placeholder}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={placeholder} className="h-11 flex-1 bg-transparent text-sm outline-none" /></label><button onClick={onAction} className="flex items-center justify-center gap-2 rounded-xl bg-[#292326] px-5 py-3 text-sm font-bold text-white">{icon}{action}</button></div>; }
 function SellerTable({ query, onManage }: { query: string; onManage: (name: string) => void }) { return <SimpleRows query={query} headings={["Seller", "Products", "Gross sales", "BelGlow fee", "Status"]} rows={sellers} actionLabel="Manage" onAction={(row) => onManage(row[0])} />; }

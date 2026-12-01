@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BadgePercent, BarChart3, ChevronLeft, ChevronRight, ImagePlus, Mail, MessageSquareReply, Phone, Plus, Search, Star, Store, Trash2, Users, X } from "lucide-react";
@@ -239,7 +238,10 @@ function Customers({ orders, parentOrders, threshold, saving, onSaveThreshold }:
   const [search, setSearch] = useState("");
   const [thresholdInput, setThresholdInput] = useState(String(threshold));
   const [page, setPage] = useState(0);
-  useEffect(() => setThresholdInput(String(threshold)), [threshold]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setThresholdInput(String(threshold)), 0);
+    return () => window.clearTimeout(timer);
+  }, [threshold]);
   const details = new Map(parentOrders.map((order) => [order.id, order]));
   const customers = new Map<string, { name: string; email: string; phone: string; count: number; spent: number; last: string }>();
   for (const order of orders) {
@@ -288,12 +290,21 @@ function ReviewCard({ review, product, initialReply, busy, onSave }: { review: R
 function Promotions({ promotions, busy, onCreate }: { promotions: Promotion[]; busy: string; onCreate: (event: FormEvent<HTMLFormElement>) => Promise<boolean> }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [discountType, setDiscountType] = useState<"percentage" | "fixed_amount">("percentage");
+  const [currentTime, setCurrentTime] = useState(0);
   useEffect(() => {
     if (!createOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previousOverflow; };
   }, [createOpen]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setCurrentTime(Date.now()), 0);
+    const interval = window.setInterval(() => setCurrentTime(Date.now()), 60_000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+    };
+  }, []);
 
   return <>
     <Panel>
@@ -302,8 +313,7 @@ function Promotions({ promotions, busy, onCreate }: { promotions: Promotion[]; b
         <button type="button" onClick={() => setCreateOpen(true)} className="rounded-xl bg-[#bf6d68] px-4 py-2.5 text-sm font-bold text-white"><Plus size={16} className="mr-1.5 inline" />Create promotion</button>
       </div>
       {!promotions.length ? <Empty text="Create your first store promotion. Customers can enter its code at checkout." /> : <div className="mt-4 space-y-2">{promotions.map((promo) => {
-        const now = Date.now();
-        const status = !promo.is_active ? "Inactive" : promo.starts_at && new Date(promo.starts_at).getTime() > now ? "Scheduled" : promo.ends_at && new Date(promo.ends_at).getTime() <= now ? "Expired" : promo.usage_limit !== null && promo.usage_count >= promo.usage_limit ? "Used up" : "Active";
+        const status = !promo.is_active ? "Inactive" : currentTime === 0 ? "Active" : promo.starts_at && new Date(promo.starts_at).getTime() > currentTime ? "Scheduled" : promo.ends_at && new Date(promo.ends_at).getTime() <= currentTime ? "Expired" : promo.usage_limit !== null && promo.usage_count >= promo.usage_limit ? "Used up" : "Active";
         const active = status === "Active" || status === "Scheduled";
         return <details key={promo.id} className="group rounded-xl border border-[#eee5e1] bg-white">
           <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">

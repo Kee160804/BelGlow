@@ -25,6 +25,15 @@ export default function SellerOperations({ workspace }: { workspace: Workspace }
   const [orderSearch, setOrderSearch] = useState(""); const [statusFilter, setStatusFilter] = useState("all"); const [paymentFilter, setPaymentFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState("all"); const [dateFrom, setDateFrom] = useState(""); const [dateTo, setDateTo] = useState(""); const [orderPage, setOrderPage] = useState(0);
   const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const [busy, setBusy] = useState("");
+  const [currentTime, setCurrentTime] = useState(0);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setCurrentTime(Date.now()), 0);
+    const interval = window.setInterval(() => setCurrentTime(Date.now()), 60_000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -91,7 +100,7 @@ export default function SellerOperations({ workspace }: { workspace: Workspace }
   async function confirmOfflinePayment(row: SellerOrder) { setBusy(row.id); setError(""); const response = await fetch("/api/seller/offline-payment", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sellerOrderId: row.id }) }); const result = await response.json() as { error?: string }; setBusy(""); if (!response.ok) setError(result.error || "Unable to confirm payment."); else { setNotice("Payment received and customer confirmation email sent."); await load(); } }
 
   const orderSearchTerm = orderSearch.trim().toLowerCase();
-  const cutoff = dateFilter === "all" || dateFilter === "custom" ? null : new Date(Date.now() - Number(dateFilter) * 24 * 60 * 60 * 1000);
+  const cutoff = dateFilter === "all" || dateFilter === "custom" || currentTime === 0 ? null : new Date(currentTime - Number(dateFilter) * 24 * 60 * 60 * 1000);
   const filteredOrders = orders.filter((row) => {
     const order = customerOrders.get(row.order_id);
     if (statusFilter !== "all" && row.status !== statusFilter) return false;

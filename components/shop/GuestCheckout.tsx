@@ -80,14 +80,17 @@ export default function GuestCheckout() {
   useEffect(() => {
     if (!sellerIds.length) return;
     let active = true;
-    setSellerOptionsLoaded(false);
+    const resetTimer = window.setTimeout(() => setSellerOptionsLoaded(false), 0);
     void createClient().from("seller_stores").select("id, name, offers_delivery, offers_pickup, delivery_fee_cents, pickup_address").in("id", sellerIds).then(({ data }) => {
       if (active) {
         setSellerOptions((data ?? []) as SellerOption[]);
         setSellerOptionsLoaded(true);
       }
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      window.clearTimeout(resetTimer);
+    };
   }, [sellerIds]);
 
   const pickupConfigured = sellerOptionsLoaded && sellerOptions.length === sellerIds.length && sellerOptions.length > 0
