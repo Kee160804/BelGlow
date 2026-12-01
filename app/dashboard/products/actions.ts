@@ -156,7 +156,6 @@ export async function createSellerProduct(formData: FormData) {
   let fields: ReturnType<typeof productFields>;
   try { fields = productFields(formData); }
   catch (error) { return { error: error instanceof Error ? error.message : "Review the product information." }; }
-  const shouldSubmit = formData.get("submitForReview") === "on";
   const { data: productId, error } = await seller.supabase.rpc("create_seller_product_v2", {
     product_name: fields.name,
     product_short_description: fields.shortDescription,
@@ -167,14 +166,14 @@ export async function createSellerProduct(formData: FormData) {
     product_attributes: fields.attributes,
     compare_price_cents: fields.comparePriceCents,
     product_variants: fields.variants,
-    submit_for_review: shouldSubmit,
+    submit_for_review: true,
   });
   if (error || typeof productId !== "string") return { error: error?.message ?? "The product was not created." };
   const imageWarning = await attachImages(seller.supabase, seller.store.id, productId, fields.name, fields.images, fields.imageUrls, true);
   revalidatePath("/dashboard/products");
   revalidatePath("/shop");
   revalidatePath("/");
-  return { success: true, message: `${shouldSubmit ? "Product submitted for review." : "Draft product saved."}${imageWarning ? ` ${imageWarning}` : ""}` };
+  return { success: true, message: `Product published to the store.${imageWarning ? ` ${imageWarning}` : ""}` };
 }
 
 export async function updateSellerProduct(formData: FormData) {

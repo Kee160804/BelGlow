@@ -9,10 +9,11 @@ import AdminAccessManager from "@/components/admin/AdminAccessManager";
 import AdminCategoryManager from "@/components/admin/AdminCategoryManager";
 import AdminShippingManager from "@/components/admin/AdminShippingManager";
 import { readSellerCommissionLedger, sellerCommissionBalance } from "@/lib/seller-commission-ledger";
+import AdminProductOversight from "@/components/admin/AdminProductOversight";
 
 type Section = "overview" | "sellers" | "approvals" | "commission" | "collections" | "orders" | "payouts" | "customers" | "categories" | "settings";
 type SellerRow = { id: string; owner_id: string; name: string; slug: string; status: string; created_at: string; rejection_reason: string | null };
-type ProductRow = { id: string; name: string; seller_store_id: string; base_price_cents: number; submitted_at: string | null; short_description: string | null; description: string | null; ingredients: string | null; usage_instructions: string | null };
+type ProductRow = { id: string; name: string; seller_store_id: string; base_price_cents: number; submitted_at: string | null; created_at: string; short_description: string | null; description: string | null; ingredients: string | null; usage_instructions: string | null };
 type OrderRow = { id: string; order_number: number; email: string; total_cents: number; payment_status: string; fulfillment_status: string; created_at: string };
 type PayoutRow = { id: string; seller_store_id: string; status: string; net_payout_cents: number; created_at: string };
 type CommissionCollectionRow = { seller_store_id: string; store_name: string; store_status: string; balance_due_cents: number; last_payment_at: string | null };
@@ -133,7 +134,7 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
     const needsOrders = ["overview", "orders"].includes(section);
     const [sellerResult, productResult, settingsResult, orderResult, payoutResult, collectionResult, customerResult, requestResult, reviewResult, refundResult, imageResult] = await Promise.all([
       needsSellers ? supabase.from("seller_stores").select("id, owner_id, name, slug, status, created_at, rejection_reason").order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
-      needsProducts ? supabase.from("products").select("id, name, seller_store_id, base_price_cents, submitted_at, short_description, description, ingredients, usage_instructions").eq("review_status", "submitted").not("seller_store_id", "is", null).order("submitted_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
+      needsProducts ? supabase.from("products").select("id, name, seller_store_id, base_price_cents, submitted_at, created_at, short_description, description, ingredients, usage_instructions").not("seller_store_id", "is", null).order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
       needsSettings ? supabase.from("marketplace_settings").select("default_commission_bps, seller_applications_open").eq("singleton", true).maybeSingle() : Promise.resolve({ data: null, error: null }),
       needsOrders ? supabase.from("orders").select("id, order_number, email, total_cents, payment_status, fulfillment_status, created_at").order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
       section === "payouts" ? supabase.from("seller_payouts").select("id, seller_store_id, status, net_payout_cents, created_at").order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
@@ -222,6 +223,8 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
     };
   }, [load, section]);
 
+  if ((section as string) === "approvals") return <AdminProductOversight />;
+
   async function reviewSeller(sellerId: string, approve: boolean) {
     setBusyId(sellerId);
     setError("");
@@ -252,6 +255,16 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
       setNotice(approve ? "Product approved and published." : "Product returned to the seller for updates.");
       await load();
     }
+  }
+
+  async function deleteProduct(productId: string) {
+    if (!window.confirm("Delete this product from the store? This cannot be undone.")) return;
+    setBusyId(productId);
+    setError("");
+    const { error: resultError } = await createClient().from("products").delete().eq("id", productId);
+    setBusyId("");
+    if (resultError) setError(resultError.message);
+    else { setNotice("Product deleted from the store."); await load(); }
   }
 
   async function saveCommission() {
@@ -453,12 +466,12 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric icon={<Store />} title="Approved sellers" value={activeSellers.length.toString()} />
         <Metric icon={<Clock />} title="Seller applications" value={pendingSellers.length.toString()} />
-        <Metric icon={<PackageCheck />} title="Listings awaiting review" value={products.length.toString()} />
+        <Metric icon={<PackageCheck />} title="Seller listings" value={products.length.toString()} />
         <Metric icon={<CircleDollarSign />} title="Default commission" value={`${(commissionBps / 100).toFixed(2)}%`} />
       </div>
       <div className="grid gap-5 xl:grid-cols-2">
         <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Seller applications</h2><p className="mt-1 text-sm text-[#756a6d]">New sellers remain unable to publish until approved.</p><SellerRows rows={pendingSellers} busyId={busyId} protectedOwnerId={currentAdminId} onReview={reviewSeller} onStatus={setSellerStatus} onHistory={(seller) => void showSellerHistory(seller)} /></section>
-        <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Product review queue</h2><p className="mt-1 text-sm text-[#756a6d]">Listings only appear in the shop after approval.</p><ProductRows rows={products.slice(0, 4)} stores={storeNames} images={productImages} busyId={busyId} onReview={reviewProduct} /></section>
+        <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Seller product oversight</h2><p className="mt-1 text-sm text-[#756a6d]">Seller listings publish immediately. Remove a listing here if needed.</p><ProductRows rows={products.slice(0, 4)} stores={storeNames} images={productImages} busyId={busyId} onDelete={deleteProduct} /></section>
       </div>
       <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Paid orders</h2><p className="mt-2 text-sm text-[#756a6d]">{pendingOrders} paid orders are recorded. Order fulfillment and payment-provider processing still require the selected payment integration.</p></section>
     </>}
@@ -662,9 +675,10 @@ function SellerRows({ rows, busyId, protectedOwnerId, onReview, onStatus, onHist
   })}</div>;
 }
 
-function ProductRows({ rows, stores, images, busyId, onReview }: { rows: ProductRow[]; stores: Map<string, string>; images: Map<string, string>; busyId: string; onReview: (id: string, approve: boolean) => void }) {
+function ProductRows({ rows, stores, images, busyId, onReview, onDelete }: { rows: ProductRow[]; stores: Map<string, string>; images: Map<string, string>; busyId: string; onReview?: (id: string, approve: boolean) => void; onDelete?: (id: string) => void }) {
   if (!rows.length) return <p className="mt-5 rounded-xl bg-[#faf6f4] p-5 text-sm text-[#756a6d]">No products are awaiting review.</p>;
-  return <div className="mt-4 divide-y divide-[#eee5e1]">{rows.map((product) => <article key={product.id} className="flex flex-wrap items-center gap-3 py-4">{images.get(product.id) && <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-[#faf6f4]"><Image src={images.get(product.id)!} alt={product.name} fill sizes="80px" className="object-cover" unoptimized /></div>}<div className="min-w-0 flex-1"><p className="font-semibold">{product.name}</p><p className="mt-1 text-xs text-[#817679]">{stores.get(product.seller_store_id) ?? "Seller store"} · BZ${(product.base_price_cents / 100).toFixed(2)} · {product.submitted_at ? new Date(product.submitted_at).toLocaleDateString() : "Submitted"}</p><p className="mt-2 text-xs leading-5 text-[#62595c]">{product.description || product.short_description || "No product description supplied."}</p>{product.ingredients && <p className="mt-1 text-[11px] text-[#817679]"><strong>Ingredients:</strong> {product.ingredients}</p>}{product.usage_instructions && <p className="mt-1 text-[11px] text-[#817679]"><strong>How to use:</strong> {product.usage_instructions}</p>}</div><div className="flex gap-2"><button disabled={Boolean(busyId)} onClick={() => onReview(product.id, false)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Request changes</button><button disabled={Boolean(busyId)} onClick={() => onReview(product.id, true)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Approve</button></div></article>)}</div>;
+  if (!onDelete) return <p className="mt-5 rounded-xl bg-[#faf6f4] p-5 text-sm text-[#756a6d]">Product approval is disabled. Seller listings are published automatically.</p>;
+  return <div className="mt-4 divide-y divide-[#eee5e1]">{rows.map((product) => <article key={product.id} className="flex flex-wrap items-center gap-3 py-4">{images.get(product.id) && <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-[#faf6f4]"><Image src={images.get(product.id)!} alt={product.name} fill sizes="80px" className="object-cover" unoptimized /></div>}<div className="min-w-0 flex-1"><p className="font-semibold">{product.name}</p><p className="mt-1 text-xs text-[#817679]">{stores.get(product.seller_store_id) ?? "Seller store"} · BZ${(product.base_price_cents / 100).toFixed(2)} · Added {new Date(product.created_at).toLocaleDateString()}</p><p className="mt-2 text-xs leading-5 text-[#62595c]">{product.description || product.short_description || "No product description supplied."}</p>{product.ingredients && <p className="mt-1 text-[11px] text-[#817679]"><strong>Ingredients:</strong> {product.ingredients}</p>}{product.usage_instructions && <p className="mt-1 text-[11px] text-[#817679]"><strong>How to use:</strong> {product.usage_instructions}</p>}</div><div className="flex gap-2">{onDelete ? <button disabled={Boolean(busyId)} onClick={() => onDelete(product.id)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50"><Trash2 size={14} className="mr-1 inline" />Delete product</button> : <><button disabled={Boolean(busyId)} onClick={() => onReview?.(product.id, false)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Request changes</button><button disabled={Boolean(busyId)} onClick={() => onReview?.(product.id, true)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Approve</button></>}</div></article>)}</div>;
 }
 
 function Metric({ icon, title, value }: { icon: React.ReactNode; title: string; value: string }) {
