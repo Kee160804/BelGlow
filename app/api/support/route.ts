@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
 import { allowPublicRequest } from "@/lib/rate-limit";
+import { deliverPendingEmails } from "@/lib/resend";
 
 type SupportBody = {
   requesterType?: string;
@@ -62,6 +63,11 @@ export async function POST(request: Request) {
   if (error) return NextResponse.json({ error: "Support is temporarily unavailable. Please try again shortly." }, { status: 503 });
   const id = typeof data === "string" ? data : "";
   if (!id) return NextResponse.json({ error: "Your request could not be recorded." }, { status: 500 });
+
+  // Try to deliver the admin notification immediately. The outbox remains
+  // available for the scheduled retry worker when email is unavailable.
+  try { await deliverPendingEmails({ limit: 20 }); }
+  catch (deliveryError) { console.error("Support notification email delivery failed:", deliveryError instanceof Error ? deliveryError.message : "Unknown error"); }
 
   return NextResponse.json({ reference: `BG-${id.slice(0, 8).toUpperCase()}` });
 }

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { Heart, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
+import NotificationBell from "@/components/dashboard/NotificationBell";
 
 type SiteHeaderProps = {
   query?: string;
@@ -93,6 +94,8 @@ export default function SiteHeader({
           <button onClick={openWishlist} aria-label={`Open saved products with ${favoriteIds.length} items`} className="relative rounded-full p-2 transition hover:bg-[#fff1f5] hover:text-[#ed4773]"><Heart size={21} />{favoriteIds.length > 0 && <Badge count={favoriteIds.length} />}</button>
           <button onClick={openCart} aria-label={`Shopping bag with ${cart.length} items`} className="relative rounded-full p-2 transition hover:bg-[#fff1f5] hover:text-[#ed4773]"><ShoppingBag size={21} />{cart.length > 0 && <Badge count={cart.length} />}</button>
         </div>
+
+        {userName && <NotificationBell />}
 
         <button onClick={openWishlist} aria-label={`Open saved products with ${favoriteIds.length} items`} className="relative grid min-h-11 min-w-11 place-items-center rounded-full sm:hidden"><Heart size={21} />{favoriteIds.length > 0 && <Badge count={favoriteIds.length} />}</button>
         <button onClick={openCart} aria-label={`Shopping bag with ${cart.length} items`} className="relative grid min-h-11 min-w-11 place-items-center rounded-full sm:hidden"><ShoppingBag size={21} />{cart.length > 0 && <Badge count={cart.length} />}</button>

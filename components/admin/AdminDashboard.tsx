@@ -4,14 +4,15 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import {
-  Bell, Check, CircleDollarSign, Download,
+  Check, Download,
   FolderTree, LayoutDashboard, LifeBuoy, LogOut, Menu, PackageCheck, Percent, Search, Settings,
-  ShieldCheck, ShoppingBag, Store, UserPlus, Users,
+  ShieldCheck, Store, UserPlus, Users,
   WalletCards, X,
 } from "lucide-react";
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { useStore } from "@/components/providers/StoreProvider";
 import DashboardSwitcher from "@/components/dashboard/DashboardSwitcher";
+import NotificationBell from "@/components/dashboard/NotificationBell";
 import { createClient } from "@/utils/supabase/client";
 
 const AdminMarketplaceTools = dynamic(() => import("@/components/admin/AdminMarketplaceTools"));
@@ -27,10 +28,7 @@ const adminNavigation = [
   ["Overview", "/admin", LayoutDashboard],
   ["Sellers", "/admin/sellers", Store],
   ["View uploaded products", "/admin/approvals", PackageCheck],
-  ["Marketplace orders", "/admin/orders", ShoppingBag],
   ["Commission", "/admin/commission", Percent],
-  ["Commission collection", "/admin/collections", CircleDollarSign],
-  ["Seller payouts", "/admin/payouts", WalletCards],
   ["Customers", "/admin/customers", Users],
   ["Support", "/admin/support", LifeBuoy],
   ["Categories", "/admin/categories", FolderTree],
@@ -68,7 +66,6 @@ export default function AdminDashboard({ initialUserName }: { initialUserName: s
   const userRole = liveUserRole ?? "admin";
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [modal, setModal] = useState<AdminModal>(null);
@@ -151,8 +148,8 @@ export default function AdminDashboard({ initialUserName }: { initialUserName: s
           <DashboardSwitcher role="admin" />
           <label className="hidden max-w-xl flex-1 items-center gap-3 rounded-xl bg-[#f3efed] px-4 sm:flex"><Search size={18} /><span className="sr-only">Search current admin page</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search this section..." className="h-11 flex-1 bg-transparent text-sm outline-none" /></label>
           <div className="ml-auto flex items-center gap-2">
-            <div className="relative"><button onClick={() => { setNotificationsOpen((open) => !open); setAccountOpen(false); }} aria-expanded={notificationsOpen} className="relative rounded-full p-2" aria-label="Admin notifications"><Bell size={20} />{pendingApprovalCount > 0 && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-red-500" />}</button>{notificationsOpen && <div className="absolute right-0 top-12 z-50 w-72 rounded-2xl border border-[#e8dedb] bg-white p-3 shadow-2xl"><p className="px-2 py-1 text-sm font-bold">Notifications</p>{pendingApprovalCount > 0 ? <Notification text={`${pendingApprovalCount} products need approval`} href="/admin/approvals" onClick={() => setNotificationsOpen(false)} /> : <p className="px-2 py-3 text-sm text-[#776d70]">No pending product approvals.</p>}<button onClick={() => { setNotificationsOpen(false); showNotice("All notifications marked as read"); }} className="mt-2 w-full rounded-xl bg-[#f6efed] py-2 text-xs font-bold text-[#a45653]">Mark all as read</button></div>}</div>
-            <div className="relative"><button onClick={() => { setAccountOpen((open) => !open); setNotificationsOpen(false); }} aria-expanded={accountOpen} className="flex items-center gap-3 rounded-xl p-1.5 text-left hover:bg-[#f6f0ee]"><span className="grid h-10 w-10 place-items-center rounded-full bg-[#292326] font-serif text-white">A</span><span className="hidden sm:block"><strong className="block text-sm">{userName}</strong><small className="text-[#7c7174]">Administrator</small></span></button>{accountOpen && <div className="absolute right-0 top-14 z-50 w-56 rounded-2xl border border-[#e8dedb] bg-white p-2 shadow-2xl"><Link href="/admin/settings" onClick={() => setAccountOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-[#f6efed]">Manage administrators</Link><button onClick={signOut} className="mt-1 flex w-full items-center gap-2 border-t border-[#eee5e2] px-3 py-3 text-left text-sm font-bold text-[#aa4f4c]"><LogOut size={16} /> Sign out</button></div>}</div>
+            <NotificationBell />
+            <div className="relative"><button onClick={() => setAccountOpen((open) => !open)} aria-expanded={accountOpen} className="flex items-center gap-3 rounded-xl p-1.5 text-left hover:bg-[#f6f0ee]"><span className="grid h-10 w-10 place-items-center rounded-full bg-[#292326] font-serif text-white">A</span><span className="hidden sm:block"><strong className="block text-sm">{userName}</strong><small className="text-[#7c7174]">Administrator</small></span></button>{accountOpen && <div className="absolute right-0 top-14 z-50 w-56 rounded-2xl border border-[#e8dedb] bg-white p-2 shadow-2xl"><Link href="/admin/settings" onClick={() => setAccountOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-[#f6efed]">Manage administrators</Link><button onClick={signOut} className="mt-1 flex w-full items-center gap-2 border-t border-[#eee5e2] px-3 py-3 text-left text-sm font-bold text-[#aa4f4c]"><LogOut size={16} /> Sign out</button></div>}</div>
           </div>
         </header>
 
@@ -166,18 +163,18 @@ export default function AdminDashboard({ initialUserName }: { initialUserName: s
 }
 
 function AdminSection({ section, query, setQuery, openModal, commissionRate, approvalRows, payoutRows, onExport, onNotice }: { section: string; query: string; setQuery: (value: string) => void; openModal: (modal: AdminModal) => void; commissionRate: number; approvalRows: ReadonlyArray<ReadonlyArray<string>>; payoutRows: ReadonlyArray<ReadonlyArray<string>>; onExport: (name: string, headings: readonly string[], rows: ReadonlyArray<ReadonlyArray<string>>) => void; onNotice: (message: string) => void }) {
-  const names: Record<string, string> = { sellers: "Sellers", approvals: "View uploaded products", orders: "Marketplace orders", commission: "Commission", collections: "Commission collection", payouts: "Seller payouts", customers: "Customers", support: "Support", categories: "Store categories", settings: "Platform settings" };
+  const names: Record<string, string> = { sellers: "Sellers", approvals: "View uploaded products", orders: "Marketplace orders", commission: "Commission", payouts: "Seller payouts", customers: "Customers", support: "Support", categories: "Store categories", settings: "Platform settings" };
   return <><p className="text-xs font-bold uppercase tracking-[.2em] text-[#ac5d59]">BelGlow administration</p><h1 className="mt-2 font-serif text-4xl font-semibold">{names[section] ?? "Administration"}</h1><p className="mt-2 text-sm text-[#716669]">{sectionDescription(section)}</p><div className="mt-7">{sectionContent({ section, query, setQuery, openModal, commissionRate, approvalRows, payoutRows, onExport, onNotice })}</div></>;
 }
 
 function sectionDescription(section: string) {
-  const descriptions: Record<string, string> = { sellers: "Review performance and manage seller access.", approvals: "Open each seller to inspect active storefront products and remove listings when necessary.", orders: "Monitor every order placed across all BelGlow sellers.", commission: "Set the commission rate applied to future transactions.", collections: "View the commission balance each business owes BelGlow.", payouts: "Review and release seller balances after commission and refunds.", customers: "Support shoppers and review marketplace activity.", support: "Respond to shopper and seller questions submitted through the contact page.", categories: "Control the category catalog used by sellers and the public store.", settings: "Control marketplace rules, commission, and operational preferences." };
+  const descriptions: Record<string, string> = { sellers: "Review seller access without exposing private business performance.", approvals: "Open each seller to inspect active storefront products and remove listings when necessary.", orders: "Monitor marketplace requests that require platform action.", commission: "Set the platform rate and reconcile exactly what each seller owes BelGlow.", payouts: "Review and release seller balances after commission and refunds.", customers: "Support shoppers and review marketplace activity.", support: "Respond to shopper and seller questions submitted through the contact page.", categories: "Control the category catalog used by sellers and the public store.", settings: "Control marketplace rules, commission, and operational preferences." };
   return descriptions[section] ?? "Manage the BelGlow marketplace.";
 }
 
 function sectionContent({ section, query, setQuery, openModal, commissionRate, approvalRows, payoutRows, onExport, onNotice }: { section: string; query: string; setQuery: (value: string) => void; openModal: (modal: AdminModal) => void; commissionRate: number; approvalRows: ReadonlyArray<ReadonlyArray<string>>; payoutRows: ReadonlyArray<ReadonlyArray<string>>; onExport: (name: string, headings: readonly string[], rows: ReadonlyArray<ReadonlyArray<string>>) => void; onNotice: (message: string) => void }) {
   if (section === "support") return <AdminSupportManager />;
-  if (["sellers", "approvals", "commission", "collections", "orders", "payouts", "customers", "categories", "settings"].includes(section)) return <AdminMarketplaceTools section={section as "sellers" | "approvals" | "commission" | "collections" | "orders" | "payouts" | "customers" | "categories" | "settings"} />;
+  if (["sellers", "approvals", "commission", "orders", "payouts", "customers", "categories", "settings"].includes(section)) return <AdminMarketplaceTools section={section as "sellers" | "approvals" | "commission" | "orders" | "payouts" | "customers" | "categories" | "settings"} />;
   if (section === "sellers") return <Card><AdminToolbar query={query} setQuery={setQuery} placeholder="Search sellers" action="Add seller" icon={<UserPlus size={16} />} onAction={() => openModal({ kind: "add-seller", title: "Invite a seller", detail: "Create a seller invitation and choose their initial access." })} /><SellerTable query={query} onManage={(name) => openModal({ kind: "seller", title: name, detail: "Review store performance, permissions, and account status." })} /></Card>;
   if (section === "approvals") return <Card><AdminToolbar query={query} setQuery={setQuery} placeholder="Search pending products" action="Review queue" onAction={() => approvalRows[0] ? openModal({ kind: "approval", title: approvalRows[0][0], detail: "Work through all products waiting for marketplace approval." }) : onNotice("The approval queue is clear")} /><ApprovalTable rows={approvalRows} query={query} onReview={(name) => openModal({ kind: "approval", title: name, detail: "Review product content, pricing, images, and marketplace policy compliance." })} /></Card>;
   if (section === "orders") return <Card><AdminToolbar query={query} setQuery={setQuery} placeholder="Search marketplace orders" action="Export orders" icon={<Download size={16} />} onAction={() => onExport("belglow-orders", ["Order", "Customer", "Seller", "Total", "Platform fee", "Status"], orders)} /><SimpleRows query={query} headings={["Order", "Customer", "Seller", "Total", "Platform fee", "Status"]} rows={orders} actionLabel="Open" onAction={(row) => openModal({ kind: "order", title: row[0], detail: `${row[1]} ordered from ${row[2]} for ${row[3]}.` })} /></Card>;
@@ -215,7 +212,6 @@ function SettingsPanel({ commissionRate, onCommission, onSave }: { commissionRat
 
 function Card({ children }: { children: ReactNode }) { return <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5 shadow-sm">{children}</section>; }
 function Title({ title, href }: { title: string; href: string }) { return <div className="flex items-center justify-between"><h2 className="text-lg font-bold">{title}</h2><Link href={href} className="text-xs font-bold text-[#a85855] underline">View all</Link></div>; }
-function Notification({ text, href, onClick }: { text: string; href: string; onClick: () => void }) { return <Link href={href} onClick={onClick} className="mt-1 flex items-center gap-3 rounded-xl px-2 py-3 text-sm hover:bg-[#f7f1ef]"><span className="h-2 w-2 rounded-full bg-[#c5615c]" />{text}</Link>; }
 function AdminToolbar({ query, setQuery, placeholder, action, icon, onAction }: { query: string; setQuery: (value: string) => void; placeholder: string; action: string; icon?: ReactNode; onAction: () => void }) { return <div className="mb-5 flex flex-col gap-3 sm:flex-row"><label className="flex flex-1 items-center gap-2 rounded-xl bg-[#f5f1ef] px-4"><Search size={17} /><span className="sr-only">{placeholder}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={placeholder} className="h-11 flex-1 bg-transparent text-sm outline-none" /></label><button onClick={onAction} className="flex items-center justify-center gap-2 rounded-xl bg-[#292326] px-5 py-3 text-sm font-bold text-white">{icon}{action}</button></div>; }
 function SellerTable({ query, onManage }: { query: string; onManage: (name: string) => void }) { return <SimpleRows query={query} headings={["Seller", "Products", "Gross sales", "BelGlow fee", "Status"]} rows={sellers} actionLabel="Manage" onAction={(row) => onManage(row[0])} />; }
 function ApprovalTable({ rows, query, onReview }: { rows: ReadonlyArray<ReadonlyArray<string>>; query: string; onReview: (name: string) => void }) { return <SimpleRows query={query} headings={["Product", "Seller", "Category", "Price", "Submitted"]} rows={rows} actionLabel="Review" onAction={(row) => onReview(row[0])} />; }

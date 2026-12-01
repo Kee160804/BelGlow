@@ -605,14 +605,16 @@ function CartDrawer({ cart, products, isGuest, onClose, onRemove }: { cart: Stor
 
 function SavedProductsPanel({ favoriteIds, products, onClose, onRemove, onOpen }: { favoriteIds: string[]; products: ReadonlyArray<StoreProduct>; onClose: () => void; onRemove: (id: string) => void; onOpen: (id: string) => void }) {
   const savedProducts = products.filter((product) => favoriteIds.includes(product.id));
-  return <FramePanel label="Saved products">
+  return <FramePanel label="Saved products" centered>
     <div className="flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#ed4773]">Your wishlist</p><h2 className="mt-1 text-2xl font-black">Saved products</h2></div><button onClick={onClose} aria-label="Close saved products" className="rounded-full bg-[#fff1f5] p-2"><X /></button></div>
     <div className="mt-5 flex-1 space-y-3 overflow-auto pr-1">{savedProducts.length === 0 && <EmptyPanel icon={<Heart />} title="Nothing saved yet" text="Tap a heart on any product to keep it here." />}{savedProducts.map((product) => <PanelProduct key={product.id} product={product} onOpen={() => onOpen(product.id)} action={<button onClick={() => onRemove(product.id)} aria-label={`Remove ${product.name} from saved products`} className="rounded-full p-2 text-[#ed4773] hover:bg-[#fff1f5]"><Heart size={18} fill="#ed4773" /></button>} />)}</div>
   </FramePanel>;
 }
 
-function FramePanel({ children, label }: { children: ReactNode; label: string }) {
-  return <div className="fixed inset-0 z-[90] bg-[#211a1d]/20 backdrop-blur-[1px]"><aside role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} autoFocus className="frame-panel absolute flex flex-col rounded-[24px] border border-[#f0dfe4] bg-white p-5 shadow-[0_24px_70px_rgba(71,31,43,.22)] sm:p-6">{children}</aside></div>;
+function FramePanel({ children, label, centered = false }: { children: ReactNode; label: string; centered?: boolean }) {
+  const overlayClass = centered ? "fixed inset-0 z-[90] flex items-center justify-center bg-[#211a1d]/35 p-4 backdrop-blur-[2px]" : "fixed inset-0 z-[90] bg-[#211a1d]/20 backdrop-blur-[1px]";
+  const panelClass = centered ? "relative max-h-[calc(100dvh-2rem)] w-full max-w-lg" : "frame-panel absolute";
+  return <div className={overlayClass}><aside role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} autoFocus className={`${panelClass} flex flex-col rounded-[24px] border border-[#f0dfe4] bg-white p-5 shadow-[0_24px_70px_rgba(71,31,43,.22)] sm:p-6`}>{children}</aside></div>;
 }
 
 function PanelProduct({ product, action, onOpen, detail, price }: { product: StoreProduct; action: ReactNode; onOpen?: () => void; detail?: string; price?: number }) {

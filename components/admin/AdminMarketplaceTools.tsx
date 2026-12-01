@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Check, CircleDollarSign, Clock, PackageCheck, Printer, Search, Share2, Store, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight, CircleDollarSign, Clock, PackageCheck, Percent, Printer, Search, Share2, Store, Trash2, Users, WalletCards, X } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { isExternalProductImage } from "@/lib/product-image-url";
 import AdminAccessManager from "@/components/admin/AdminAccessManager";
@@ -11,7 +12,7 @@ import AdminShippingManager from "@/components/admin/AdminShippingManager";
 import { readSellerCommissionLedger, sellerCommissionBalance } from "@/lib/seller-commission-ledger";
 import AdminProductOversight from "@/components/admin/AdminProductOversight";
 
-type Section = "overview" | "sellers" | "approvals" | "commission" | "collections" | "orders" | "payouts" | "customers" | "categories" | "settings";
+type Section = "overview" | "sellers" | "approvals" | "commission" | "orders" | "payouts" | "customers" | "categories" | "settings";
 type SellerRow = { id: string; owner_id: string; name: string; slug: string; status: string; created_at: string; rejection_reason: string | null };
 type ProductRow = { id: string; name: string; seller_store_id: string; base_price_cents: number; submitted_at: string | null; created_at: string; short_description: string | null; description: string | null; ingredients: string | null; usage_instructions: string | null };
 type OrderRow = { id: string; order_number: number; email: string; total_cents: number; payment_status: string; fulfillment_status: string; created_at: string };
@@ -105,12 +106,12 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
   const [productImages, setProductImages] = useState<Map<string, string>>(new Map());
   const [commissionBps, setCommissionBps] = useState(1000);
   const [commissionInput, setCommissionInput] = useState("10");
-  const [pendingOrders, setPendingOrders] = useState(0);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [payouts, setPayouts] = useState<PayoutRow[]>([]);
   const [commissionCollections, setCommissionCollections] = useState<CommissionCollectionRow[]>([]);
   const [collectionSearch, setCollectionSearch] = useState("");
   const [customerCount, setCustomerCount] = useState(0);
+  const [liveCustomerCount, setLiveCustomerCount] = useState(0);
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [customerView, setCustomerView] = useState<CustomerStatus>("active");
   const [customerHistory, setCustomerHistory] = useState<CustomerHistory | null>(null);
@@ -131,15 +132,16 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
     const needsSellers = ["overview", "sellers", "approvals", "payouts"].includes(section);
     const needsProducts = ["overview", "approvals"].includes(section);
     const needsSettings = ["overview", "commission", "settings"].includes(section);
-    const needsOrders = ["overview", "orders"].includes(section);
+    const needsOrders = section === "orders";
+    const needsCustomers = ["overview", "customers"].includes(section);
     const [sellerResult, productResult, settingsResult, orderResult, payoutResult, collectionResult, customerResult, requestResult, reviewResult, refundResult, imageResult] = await Promise.all([
       needsSellers ? supabase.from("seller_stores").select("id, owner_id, name, slug, status, created_at, rejection_reason").order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
       needsProducts ? supabase.from("products").select("id, name, seller_store_id, base_price_cents, submitted_at, created_at, short_description, description, ingredients, usage_instructions").not("seller_store_id", "is", null).order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
       needsSettings ? supabase.from("marketplace_settings").select("default_commission_bps, seller_applications_open").eq("singleton", true).maybeSingle() : Promise.resolve({ data: null, error: null }),
       needsOrders ? supabase.from("orders").select("id, order_number, email, total_cents, payment_status, fulfillment_status, created_at").order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
       section === "payouts" ? supabase.from("seller_payouts").select("id, seller_store_id, status, net_payout_cents, created_at").order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [], error: null }),
-      section === "collections" ? fetchCommissionCollectionSummary() : Promise.resolve({ data: [], error: null }),
-      section === "customers" ? fetchAdminAccounts() : Promise.resolve({ data: [], error: null }),
+      section === "commission" ? fetchCommissionCollectionSummary() : Promise.resolve({ data: [], error: null }),
+      needsCustomers ? fetchAdminAccounts() : Promise.resolve({ data: [], error: null }),
       section === "orders" ? supabase.from("order_requests").select("id, order_id, request_type, reason, status, created_at").eq("status", "pending").order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
       section === "approvals" ? supabase.from("reviews").select("id, product_id, rating, title, body, created_at").eq("is_approved", false).order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
       section === "orders" ? supabase.from("refunds").select("id, order_id, amount_cents, reason, status, created_at").eq("status", "pending").order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
@@ -162,6 +164,7 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
     setCommissionCollections((collectionResult.data ?? []) as CommissionCollectionRow[]);
     const customerRows = (customerResult.data ?? []) as CustomerRow[];
     setCustomerCount(customerRows.length);
+    setLiveCustomerCount(customerRows.filter((customer) => customer.account_status === "active").length);
     setCustomers(customerRows);
     setOrderRequests((requestResult.data ?? []) as OrderRequestRow[]);
     setReviews((reviewResult.data ?? []) as ReviewRow[]);
@@ -175,7 +178,6 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
       setCommissionInput((settingsResult.data.default_commission_bps / 100).toString());
       setApplicationsOpen(settingsResult.data.seller_applications_open);
     }
-    setPendingOrders((orderResult.data ?? []).filter((order) => order.payment_status === "paid").length);
     setLoading(false);
   }, [section]);
 
@@ -255,16 +257,6 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
       setNotice(approve ? "Product approved and published." : "Product returned to the seller for updates.");
       await load();
     }
-  }
-
-  async function deleteProduct(productId: string) {
-    if (!window.confirm("Delete this product from the store? This cannot be undone.")) return;
-    setBusyId(productId);
-    setError("");
-    const { error: resultError } = await createClient().from("products").delete().eq("id", productId);
-    setBusyId("");
-    if (resultError) setError(resultError.message);
-    else { setNotice("Product deleted from the store."); await load(); }
   }
 
   async function saveCommission() {
@@ -463,26 +455,44 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
     {loading ? <section className="rounded-2xl border border-[#e9dfdc] bg-white p-8 text-center text-sm text-[#756a6d]">Loading marketplace data…</section> : null}
 
     {section === "overview" && !loading && <>
+      <section className="relative overflow-hidden rounded-[28px] bg-[#292326] p-6 text-white shadow-[0_18px_45px_rgba(67,42,39,.16)] sm:p-8">
+        <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[#c8726b]/25 blur-2xl" />
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div><p className="text-[11px] font-bold uppercase tracking-[.24em] text-[#e3aaa4]">Platform control center</p><h1 className="mt-3 max-w-2xl font-serif text-3xl font-semibold sm:text-4xl">Everything important, at a glance.</h1><p className="mt-3 max-w-xl text-sm leading-6 text-[#d8cacc]">Monitor the marketplace, respond to seller activity, and jump directly into the areas that need your attention.</p></div>
+          <Link href="/admin/approvals" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#e2a39d] px-4 py-3 text-sm font-bold text-[#472c2c] transition hover:bg-[#f0bbb4]">Manage uploaded products <ArrowUpRight size={16} /></Link>
+        </div>
+      </section>
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric icon={<Store />} title="Approved sellers" value={activeSellers.length.toString()} />
         <Metric icon={<Clock />} title="Seller applications" value={pendingSellers.length.toString()} />
-        <Metric icon={<PackageCheck />} title="Seller listings" value={products.length.toString()} />
+        <Metric icon={<PackageCheck />} title="Live listings" value={products.length.toString()} />
         <Metric icon={<CircleDollarSign />} title="Default commission" value={`${(commissionBps / 100).toFixed(2)}%`} />
       </div>
-      <div className="grid gap-5 xl:grid-cols-2">
-        <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Seller applications</h2><p className="mt-1 text-sm text-[#756a6d]">New sellers remain unable to publish until approved.</p><SellerRows rows={pendingSellers} busyId={busyId} protectedOwnerId={currentAdminId} onReview={reviewSeller} onStatus={setSellerStatus} onHistory={(seller) => void showSellerHistory(seller)} /></section>
-        <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Seller product oversight</h2><p className="mt-1 text-sm text-[#756a6d]">Seller listings publish immediately. Remove a listing here if needed.</p><ProductRows rows={products.slice(0, 4)} stores={storeNames} images={productImages} busyId={busyId} onDelete={deleteProduct} /></section>
+
+      <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
+        <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#b05d59]">Marketplace pulse</p><h2 className="mt-2 text-xl font-bold">Today’s control room</h2></div><span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">Live overview</span></div>
+          <div className="mt-5 divide-y divide-[#eee5e1]">
+            <OverviewRow icon={<Users size={18} />} title="Seller accounts" detail={`${activeSellers.length} approved seller${activeSellers.length === 1 ? "" : "s"} active`} href="/admin/sellers" action="Manage sellers" />
+            <OverviewRow icon={<Users size={18} />} title="Customer accounts" detail={`${liveCustomerCount} live customer account${liveCustomerCount === 1 ? "" : "s"}`} href="/admin/customers" action="View customers" />
+            <OverviewRow icon={<PackageCheck size={18} />} title="Uploaded products" detail={`${products.length} listing${products.length === 1 ? "" : "s"} currently visible in the store`} href="/admin/approvals" action="Open catalog" />
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-[#e9dfdc] bg-[#fffaf8] p-5 shadow-sm sm:p-6">
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#b05d59]">Quick actions</p><h2 className="mt-2 text-xl font-bold">Keep the marketplace moving</h2><div className="mt-5 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-1"><QuickAction icon={<PackageCheck size={18} />} title="Review uploaded products" detail="Inspect sellers and remove listings" href="/admin/approvals" /><QuickAction icon={<WalletCards size={18} />} title="Review seller payouts" detail="Prepare eligible balances" href="/admin/payouts" /><QuickAction icon={<CircleDollarSign size={18} />} title="Update commission" detail="Manage your platform rate" href="/admin/commission" /></div>
+        </section>
       </div>
-      <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Paid orders</h2><p className="mt-2 text-sm text-[#756a6d]">{pendingOrders} paid orders are recorded. Order fulfillment and payment-provider processing still require the selected payment integration.</p></section>
+
+      <section className="flex flex-col gap-4 rounded-2xl border border-[#e9dfdc] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#b05d59]">Admin note</p><h2 className="mt-2 text-lg font-bold">Product moderation lives in one focused workspace.</h2><p className="mt-1 text-sm leading-6 text-[#756a6d]">The overview stays compact. Open the uploaded-products catalog when you need seller-by-seller images, details, and removal controls.</p></div><Link href="/admin/approvals" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#dcb8b3] px-4 py-3 text-sm font-bold text-[#a4524f] hover:bg-[#fff4f1]">Open moderation <ChevronRight size={16} /></Link></section>
     </>}
 
     {section === "sellers" && !loading && <section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Seller applications and stores</h2><p className="mt-1 text-sm text-[#756a6d]">Manage seller access and business history here. Their shopping activity remains available under Customers.</p><SellerRows rows={sellers} busyId={busyId} protectedOwnerId={currentAdminId} onReview={reviewSeller} onStatus={setSellerStatus} onHistory={(seller) => void showSellerHistory(seller)} /></section>}
 
     {section === "approvals" && !loading && <><section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Product approvals</h2><p className="mt-1 text-sm text-[#756a6d]">Review seller listings before making them publicly visible.</p><ProductRows rows={products} stores={storeNames} images={productImages} busyId={busyId} onReview={reviewProduct} /></section><section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Review moderation</h2><p className="mt-1 text-sm text-[#756a6d]">Publish genuine customer feedback or remove inappropriate content.</p><div className="mt-4 divide-y divide-[#eee5e1]">{reviews.map((review) => <article key={review.id} className="flex flex-wrap items-center gap-3 py-4"><div className="min-w-0 flex-1"><p className="font-semibold">{review.title || "Customer review"} · {"★".repeat(review.rating)}</p><p className="mt-1 text-xs leading-5 text-[#817679]">{review.body || "No written feedback."}</p></div><button disabled={Boolean(busyId)} onClick={() => void moderateReview(review.id, false)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">Remove</button><button disabled={Boolean(busyId)} onClick={() => void moderateReview(review.id, true)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Publish</button></article>)}{!reviews.length && <p className="py-4 text-sm text-[#756a6d]">No reviews are awaiting moderation.</p>}</div></section></>}
 
-    {section === "commission" && !loading && <section className="max-w-xl rounded-2xl border border-[#e9dfdc] bg-white p-6"><p className="text-sm text-[#716669]">Current default rate</p><p className="mt-2 font-serif text-5xl font-semibold">{(commissionBps / 100).toFixed(2)}%</p><p className="mt-3 text-sm leading-6 text-[#7d7275]">The SQL order-item trigger snapshots commission at checkout; changes apply to future orders, not past sales.</p><label className="mt-6 block text-sm font-semibold">New default commission (%)<input value={commissionInput} onChange={(event) => setCommissionInput(event.target.value)} type="number" min="0" max="100" step="0.01" className="mt-2 h-12 w-full rounded-xl border border-[#ddd2cf] px-4" /></label><button onClick={saveCommission} disabled={busyId === "commission"} className="mt-4 w-full rounded-xl bg-[#292326] py-3 font-bold text-white disabled:opacity-50">{busyId === "commission" ? "Saving…" : "Save commission"}</button></section>}
-
-    {section === "collections" && !loading && <CommissionCollection rows={commissionCollections} query={collectionSearch} onQueryChange={setCollectionSearch} />}
+    {section === "commission" && !loading && <div className="grid gap-5 xl:grid-cols-[minmax(260px,.65fr)_minmax(0,1.35fr)]"><section className="rounded-2xl border border-[#e9dfdc] bg-white p-6"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#f2dfdb] text-[#a75754]"><Percent size={22} /></div><p className="mt-6 text-sm text-[#716669]">Default platform commission</p><p className="mt-2 font-serif text-5xl font-semibold">{(commissionBps / 100).toFixed(2)}%</p><p className="mt-3 text-sm leading-6 text-[#7d7275]">This rate is captured when a seller transaction is recorded. Historical commission balances remain unchanged.</p><label className="mt-6 block text-sm font-semibold">New default commission (%)<input value={commissionInput} onChange={(event) => setCommissionInput(event.target.value)} type="number" min="0" max="100" step="0.01" className="mt-2 h-12 w-full rounded-xl border border-[#ddd2cf] px-4" /></label><button onClick={saveCommission} disabled={busyId === "commission"} className="mt-4 w-full rounded-xl bg-[#292326] py-3 font-bold text-white disabled:opacity-50">{busyId === "commission" ? "Saving…" : "Save commission rate"}</button></section><CommissionCollection rows={commissionCollections} query={collectionSearch} onQueryChange={setCollectionSearch} /></div>}
 
     {section === "orders" && !loading && <><section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Customer requests</h2>{orderRequests.length ? <div className="mt-4 divide-y divide-[#eee5e1]">{orderRequests.map((request) => <article key={request.id} className="flex flex-wrap items-center gap-3 py-4"><div className="min-w-0 flex-1"><p className="font-semibold capitalize">{request.request_type} request</p><p className="mt-1 text-xs text-[#817679]">{request.reason} · {new Date(request.created_at).toLocaleDateString()}</p></div><button disabled={Boolean(busyId)} onClick={() => void resolveRequest(request.id, false)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">Decline</button><button disabled={Boolean(busyId)} onClick={() => void resolveRequest(request.id, true)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Approve</button></article>)}</div> : <p className="mt-3 text-sm text-[#756a6d]">No customer order requests are waiting.</p>}<h3 className="mt-6 border-t border-[#eee5e1] pt-5 font-bold">Pending refunds</h3>{refunds.map((refund) => <article key={refund.id} className="mt-2 flex flex-wrap items-center gap-3 rounded-xl bg-[#faf6f4] p-4"><div className="min-w-0 flex-1"><p className="font-semibold">BZ${(refund.amount_cents / 100).toFixed(2)} refund</p><p className="text-xs text-[#817679]">{refund.reason || "No reason supplied"}</p></div><button disabled={Boolean(busyId)} onClick={() => void completeRefund(refund.id)} className="rounded-lg bg-[#292326] px-3 py-2 text-xs font-bold text-white">Record completed refund</button></article>)}{!refunds.length && <p className="mt-2 text-sm text-[#756a6d]">No approved refunds are waiting for payment.</p>}</section><section className="rounded-2xl border border-[#e9dfdc] bg-white p-5"><h2 className="text-lg font-bold">Marketplace orders</h2>{orders.length ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm"><thead className="bg-[#f8f3f1] text-xs text-[#72686b]"><tr>{["Order", "Customer", "Total", "Payment", "Fulfillment", "Date", "Actions"].map((label) => <th key={label} className="px-3 py-3">{label}</th>)}</tr></thead><tbody>{orders.map((order) => <tr key={order.id} className="border-t border-[#eee5e2]"><td className="px-3 py-3 font-semibold">#{order.order_number}</td><td className="px-3">{order.email}</td><td className="px-3">BZ${(order.total_cents / 100).toFixed(2)}</td><td className="px-3">{order.payment_status}</td><td className="px-3">{order.fulfillment_status}</td><td className="px-3">{new Date(order.created_at).toLocaleDateString()}</td><td className="px-3"><div className="flex gap-2">{order.payment_status === "pending" && <button disabled={Boolean(busyId)} onClick={() => void recordPayment(order.id)} className="text-xs font-bold text-emerald-700 underline">Mark paid</button>}{order.fulfillment_status !== "shipped" && order.fulfillment_status !== "delivered" && <button disabled={Boolean(busyId)} onClick={() => void addShipment(order.id)} className="text-xs font-bold text-[#a85855] underline">Add tracking</button>}</div></td></tr>)}</tbody></table></div> : <p className="mt-4 text-sm text-[#756a6d]">No orders have been placed yet.</p>}</section></>}
 
@@ -494,7 +504,7 @@ export default function AdminMarketplaceTools({ section }: { section: Section })
 
     {section === "categories" && !loading && <AdminCategoryManager />}
 
-    {section === "settings" && !loading && <div className="grid gap-5 xl:grid-cols-2"><section className="rounded-2xl border border-[#e9dfdc] bg-white p-6"><h2 className="text-lg font-bold">Seller onboarding</h2><p className="mt-2 text-sm leading-6 text-[#756a6d]">Control whether customers may submit new seller applications.</p><label className="mt-5 flex items-center justify-between gap-4 text-sm font-semibold">Accept seller applications<input type="checkbox" checked={applicationsOpen} disabled={busyId === "settings"} onChange={(event) => void updateApplicationsOpen(event.target.checked)} className="h-5 w-5 accent-[#b85f5d]" /></label></section><AdminAccessManager /><AdminShippingManager /></div>}
+    {section === "settings" && !loading && <div className="space-y-5"><section className="grid gap-4 md:grid-cols-2"><div className="rounded-2xl border border-[#e9dfdc] bg-white p-5 shadow-sm"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-[#f2dfdb] text-[#a75754]"><Store size={21} /></span><div><h2 className="font-bold">Seller onboarding</h2><p className="mt-1 text-sm text-[#756a6d]">Control new seller applications.</p></div></div><label className="mt-5 flex items-center justify-between gap-4 rounded-xl bg-[#faf6f4] px-4 py-3 text-sm font-semibold">Accept seller applications<input type="checkbox" checked={applicationsOpen} disabled={busyId === "settings"} onChange={(event) => void updateApplicationsOpen(event.target.checked)} className="h-5 w-5 accent-[#b85f5d]" /></label></div><AdminAccessManager compact /></section><details className="group rounded-2xl border border-[#e9dfdc] bg-white shadow-sm"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-bold marker:hidden"><span><span className="block">Seller-arranged fulfillment</span><span className="mt-1 block text-sm font-normal text-[#756a6d]">Marketplace delivery and pickup responsibilities</span></span><ChevronRight size={19} className="transition-transform group-open:rotate-90" /></summary><div className="border-t border-[#eee5e2] p-5"><AdminShippingManager /></div></details></div>}
   </div>;
 }
 
@@ -679,6 +689,14 @@ function ProductRows({ rows, stores, images, busyId, onReview, onDelete }: { row
   if (!rows.length) return <p className="mt-5 rounded-xl bg-[#faf6f4] p-5 text-sm text-[#756a6d]">No products are awaiting review.</p>;
   if (!onDelete) return <p className="mt-5 rounded-xl bg-[#faf6f4] p-5 text-sm text-[#756a6d]">Product approval is disabled. Seller listings are published automatically.</p>;
   return <div className="mt-4 divide-y divide-[#eee5e1]">{rows.map((product) => <article key={product.id} className="flex flex-wrap items-center gap-3 py-4">{images.get(product.id) && <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-[#faf6f4]"><Image src={images.get(product.id)!} alt={product.name} fill sizes="80px" className="object-cover" unoptimized /></div>}<div className="min-w-0 flex-1"><p className="font-semibold">{product.name}</p><p className="mt-1 text-xs text-[#817679]">{stores.get(product.seller_store_id) ?? "Seller store"} · BZ${(product.base_price_cents / 100).toFixed(2)} · Added {new Date(product.created_at).toLocaleDateString()}</p><p className="mt-2 text-xs leading-5 text-[#62595c]">{product.description || product.short_description || "No product description supplied."}</p>{product.ingredients && <p className="mt-1 text-[11px] text-[#817679]"><strong>Ingredients:</strong> {product.ingredients}</p>}{product.usage_instructions && <p className="mt-1 text-[11px] text-[#817679]"><strong>How to use:</strong> {product.usage_instructions}</p>}</div><div className="flex gap-2">{onDelete ? <button disabled={Boolean(busyId)} onClick={() => onDelete(product.id)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50"><Trash2 size={14} className="mr-1 inline" />Delete product</button> : <><button disabled={Boolean(busyId)} onClick={() => onReview?.(product.id, false)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">Request changes</button><button disabled={Boolean(busyId)} onClick={() => onReview?.(product.id, true)} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Approve</button></>}</div></article>)}</div>;
+}
+
+function OverviewRow({ icon, title, detail, href, action }: { icon: React.ReactNode; title: string; detail: string; href: string; action: string }) {
+  return <Link href={href} className="group flex items-center gap-3 py-4 first:pt-0 last:pb-0"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#f6e4e0] text-[#ab5b57]">{icon}</span><span className="min-w-0 flex-1"><strong className="block text-sm">{title}</strong><span className="mt-1 block truncate text-xs text-[#817679]">{detail}</span></span><span className="hidden text-xs font-bold text-[#a4524f] sm:block">{action}</span><ChevronRight size={16} className="text-[#c5aeaa] transition group-hover:translate-x-0.5 group-hover:text-[#a4524f]" /></Link>;
+}
+
+function QuickAction({ icon, title, detail, href }: { icon: React.ReactNode; title: string; detail: string; href: string }) {
+  return <Link href={href} className="group flex items-center gap-3 rounded-xl border border-[#eee0dc] bg-white p-3 transition hover:-translate-y-0.5 hover:border-[#dcb8b3] hover:shadow-sm"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#292326] text-[#f0c2bc]">{icon}</span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{title}</strong><span className="mt-0.5 block truncate text-xs text-[#817679]">{detail}</span></span><ArrowUpRight size={15} className="text-[#b05d59] transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></Link>;
 }
 
 function Metric({ icon, title, value }: { icon: React.ReactNode; title: string; value: string }) {

@@ -6,6 +6,7 @@ begin;
 grant select on public.inventory_levels to anon, authenticated;
 
 drop policy if exists "Active products are public" on public.products;
+drop policy if exists "Active approved marketplace products are public" on public.products;
 create policy "Active approved marketplace products are public"
   on public.products for select to anon, authenticated
   using (
@@ -23,6 +24,7 @@ create policy "Active approved marketplace products are public"
   );
 
 drop policy if exists "Active variants are public" on public.product_variants;
+drop policy if exists "Variants of public products are public" on public.product_variants;
 create policy "Variants of public products are public"
   on public.product_variants for select to anon, authenticated
   using (
@@ -44,6 +46,7 @@ create policy "Variants of public products are public"
   );
 
 drop policy if exists "Active product category links are public" on public.product_categories;
+drop policy if exists "Categories of public products are public" on public.product_categories;
 create policy "Categories of public products are public"
   on public.product_categories for select to anon, authenticated
   using (
@@ -65,6 +68,7 @@ create policy "Categories of public products are public"
   );
 
 drop policy if exists "Product images are public" on public.product_images;
+drop policy if exists "Images of public products are public" on public.product_images;
 create policy "Images of public products are public"
   on public.product_images for select to anon, authenticated
   using (
@@ -86,6 +90,7 @@ create policy "Images of public products are public"
   );
 
 drop policy if exists "Active product stock is public" on public.inventory_levels;
+drop policy if exists "Stock of public products is visible" on public.inventory_levels;
 create policy "Stock of public products is visible"
   on public.inventory_levels for select to anon, authenticated
   using (
